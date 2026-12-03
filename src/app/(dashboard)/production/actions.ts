@@ -6,19 +6,35 @@ import type { QuoteItem, ScheduleItem, FabricadoItem } from '@/lib/types';
 
 const PRODUCTION_STATUSES = ['aprovado', 'produzindo', 'entregue'];
 
+type OsRow = { os_number: number; custom_items?: Array<Partial<QuoteItem>> | null };
+
+/**
+ * Número da OS de um item. OS desmembrada: vale a OS que lista o item; a OS sem lista própria cobre o orçamento
+ * todo; sem nenhuma das duas, a menor OS do orçamento (ou o número guardado nele).
+ */
+function numeroOsDoItem(osRows: OsRow[], item: QuoteItem, fallback: number | undefined): number | undefined {
+  const chave = (i: Partial<QuoteItem>) => `${i.name}|${i.measurement}|${i.material}|${i.quantity}`;
+  const menor = (rows: OsRow[]) => Math.min(...rows.map(o => o.os_number));
+  const propria = osRows.filter(o => o.custom_items && o.custom_items.length > 0 && o.custom_items.some(c => chave(c) === chave(item)));
+  if (propria.length > 0) return menor(propria);
+  const inteira = osRows.filter(o => !o.custom_items || o.custom_items.length === 0);
+  if (inteira.length > 0) return menor(inteira);
+  return osRows.length > 0 ? menor(osRows) : fallback;
+}
+
 function quoteToScheduleItems(
   quote: Record<string, unknown>,
   productCategoryMap: Map<string, string>
 ): ScheduleItem[] {
   const items = (quote.items ?? []) as QuoteItem[];
-  const osRows = (quote.ordens_servico as { os_number: number }[] | null) ?? [];
-  const osNumber = osRows.length > 0 ? osRows[0].os_number : ((quote.os_number as number) || undefined);
+  const osRows = (quote.ordens_servico as OsRow[] | null) ?? [];
+  const osDoItem = (item: QuoteItem) => numeroOsDoItem(osRows, item, (quote.os_number as number) || undefined);
 
   return items.map((item, index) => ({
     quoteId: quote.id as string,
     itemIndex: index,
     pedido: quote.quote_number as number,
-    osNumber,
+    osNumber: osDoItem(item),
     data: quote.date as string,
     cliente: (quote.trade_name as string) || (quote.customer_name as string),
     obra: (quote.obra as string) || '',
@@ -49,7 +65,7 @@ export async function getProductionScheduleItems(): Promise<{
 
     const { data, error } = await supabase
       .from('quotes')
-      .select('id, quote_number, os_number, customer_name, obra, date, manufacturing_deadline, delivery_time, items, status, ordens_servico(os_number)')
+      .select('id, quote_number, os_number, customer_name, obra, date, manufacturing_deadline, delivery_time, items, status, ordens_servico(os_number, custom_items)')
       .in('status', PRODUCTION_STATUSES);
 
     if (error) throw error;
@@ -85,7 +101,7 @@ export async function getManufacturedItems(
     // Busca orçamentos com campos de data de conclusão, número de OS e obra
     const { data, error } = await supabase
       .from('quotes')
-      .select('id, quote_number, customer_name, obra, items, os_number, actual_delivery_date, manufacturing_deadline, date')
+      .select('id, quote_number, customer_name, obra, items, os_number, actual_delivery_date, manufacturing_deadline, date, ordens_servico(os_number, custom_items)')
       .in('status', FABRICADO_STATUSES);
 
     if (error) throw error;
@@ -123,7 +139,7 @@ export async function getManufacturedItems(
 
         result.push({
           quoteId: quote.id as string,
-          osNumber: (quote.os_number as number) || undefined,
+          osNumber: numeroOsDoItem((quote.ordens_servico as OsRow[] | null) ?? [], item, (quote.os_number as number) || undefined),
           pedido: quote.quote_number as number,
           obra: (quote.obra as string) || undefined,
           cliente: (quote.customer_name as string) || '—',

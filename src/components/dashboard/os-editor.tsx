@@ -99,12 +99,14 @@ export function OsEditor({ open, onOpenChange, quote, onSuccess }: Props) {
     setCriando(true);
   }, [quote, ordens.length, itensLivres]);
 
-  // Sem OS ainda: já abre o formulário com todos os itens marcados.
+  // Sem OS ainda: abre o formulário com todos os itens marcados (uma vez só — depois a escolha é do usuário).
+  const [marcacaoInicial, setMarcacaoInicial] = useState(false);
   useEffect(() => {
-    if (quote && !checkingExisting && ordens.length === 0 && selecionados.size === 0 && !criando) {
+    if (quote && !checkingExisting && ordens.length === 0 && !marcacaoInicial && !criando) {
       setSelecionados(new Set(quote.items.map((_, i) => i)));
+      setMarcacaoInicial(true);
     }
-  }, [quote, checkingExisting, ordens.length, selecionados.size, criando]);
+  }, [quote, checkingExisting, ordens.length, marcacaoInicial, criando]);
 
   // Mão de obra sugerida (tabela) para os itens marcados — enquanto o campo não foi ajustado à mão.
   const marcados = useMemo(() => (quote ? quote.items.filter((_, i) => selecionados.has(i)) : []), [quote, selecionados]);
