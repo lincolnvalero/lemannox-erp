@@ -71,6 +71,8 @@ export type CoifaParamsSalvos = {
   frisoDistEntre?: number;
   /** Filtro inercial: inclinado (padrão) ou reto — só desenho. */
   tipoFiltroInercial?: 'inclinado' | 'reto';
+  /** Línea e Tube: exaustora (padrão) ou depuradora — a Tube depuradora tem os furos de depuração. Só desenho. */
+  funcao?: 'exaustora' | 'depuradora';
   /** Dados do cálculo que não aparecem no desenho — guardados para reabrir o item na Calculadora. */
   larguraPadrao?: number;
   larguraPadraoCarenagem?: number;
@@ -246,6 +248,10 @@ export type OrdemServico = {
   status: 'aberta' | 'em_andamento' | 'concluida' | 'cancelada';
   notes?: string;
   customItems?: OsItem[] | null;
+  /** Operador (nome) responsável pela OS. */
+  operador?: string;
+  /** Valor da mão de obra (R$): vem da tabela de mão de obra, com ajuste manual. */
+  maoDeObra?: number;
   createdAt: string;
   updatedAt?: string;
   deliveryTime?: string; // manufacturing_deadline || delivery_time do orçamento vinculado

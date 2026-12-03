@@ -66,6 +66,8 @@ export default function OrdensServicoPage() {
   const [editingOs, setEditingOs] = useState<OrdemServico | null>(null);
   const [editStatus, setEditStatus] = useState('');
   const [editNotes, setEditNotes] = useState('');
+  const [editOperador, setEditOperador] = useState('');
+  const [editMaoDeObra, setEditMaoDeObra] = useState('');
   const [editItems, setEditItems] = useState<OsItem[]>([]);
   const [saving, setSaving] = useState(false);
 
@@ -92,6 +94,8 @@ export default function OrdensServicoPage() {
     setEditingOs(os);
     setEditStatus(os.status);
     setEditNotes(os.notes ?? '');
+    setEditOperador(os.operador ?? '');
+    setEditMaoDeObra(os.maoDeObra !== undefined ? String(os.maoDeObra) : '');
     // Usa custom_items se existir, caso contrário traz os itens do orçamento
     if (os.customItems && os.customItems.length > 0) {
       setEditItems(os.customItems);
@@ -120,10 +124,17 @@ export default function OrdensServicoPage() {
 
   const handleUpdate = async () => {
     if (!editingOs) return;
+    const mo = editMaoDeObra.trim() === '' ? undefined : Number(editMaoDeObra.replace(',', '.'));
+    if (mo !== undefined && !Number.isFinite(mo)) {
+      toast({ variant: 'destructive', title: 'Valor da mão de obra inválido' });
+      return;
+    }
     setSaving(true);
     const result = await updateOrdemServico(editingOs.id, {
       status: editStatus as OrdemServico['status'],
       notes: editNotes,
+      operador: editOperador,
+      maoDeObra: mo,
       customItems: editItems.filter(i => i.name.trim()),
     });
     if (result.success) {
@@ -219,6 +230,16 @@ export default function OrdensServicoPage() {
                   <SelectItem value="cancelada">Cancelada</SelectItem>
                 </SelectContent>
               </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-2">
+                <Label>Operador</Label>
+                <Input value={editOperador} onChange={e => setEditOperador(e.target.value)} placeholder="Nome do operador" />
+              </div>
+              <div className="grid gap-2">
+                <Label>Mão de obra (R$)</Label>
+                <Input inputMode="decimal" value={editMaoDeObra} onChange={e => setEditMaoDeObra(e.target.value)} placeholder="0,00" />
+              </div>
             </div>
             <div className="grid gap-2">
               <Label>Observações</Label>

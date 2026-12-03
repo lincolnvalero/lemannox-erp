@@ -84,6 +84,7 @@ export function PlanificacaoCoifa({ entrada, modelo, desenho, nomeArquivo }: Pro
         frisos.length
           ? `Frisos: ${e.frisoLinhas ?? 1} linha(s) em ${frisos.join(', ')} - 1º friso a ${e.frisoDistBase ?? 200} mm da base, ${e.frisoDistEntre ?? 200} mm entre frisos`
           : 'Sem friso',
+        ...(e.modelo === 'Piramidal' ? [`Teto: ${e.tetoWidth ?? '-'} × ${e.tetoDepth ?? '-'} mm (informado na Calculadora) - painel vertical: ${e.alturaPainel ?? 0} mm`] : []),
       ],
       pecas: resultado.pecas, chapas: resultado.chapas, avisos: resultado.avisos, desenho, comprimentoChapa: comprimento,
     });
@@ -132,6 +133,9 @@ export function PlanificacaoCoifa({ entrada, modelo, desenho, nomeArquivo }: Pro
             <DialogDescription>
               Chapas de {desenho.larguraChapa} mm de largura, margem {desenho.margemChapa} mm e {desenho.espacoPecas} mm entre peças.
               Chapa 22 e chapa 24 não se misturam na mesma chapa. As peças ficam sempre em pé (sentido do escovado), nunca deitadas.
+              {entrada?.modelo === 'Piramidal' && (
+                <> Teto usado: <strong>{entrada.tetoWidth ?? '—'} × {entrada.tetoDepth ?? '—'} mm</strong> — o que está na Calculadora (ajuste manual vale).</>
+              )}
             </DialogDescription>
           </DialogHeader>
           <div className="flex flex-wrap items-end gap-4">

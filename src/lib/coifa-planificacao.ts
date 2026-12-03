@@ -35,6 +35,8 @@ export interface EntradaPlanificacao {
   /** Filtro e tipo do filtro inercial (Levi, 13/11): informados, mas por ora não mudam as peças (Levi, 17/11) — o DXF do reto, se mudar algo, virá depois. */
   filtro?: 'nenhum' | 'aluminio' | 'inercial_430' | 'inercial_304';
   tipoFiltroInercial?: 'inclinado' | 'reto';
+  /** Línea e Tube: exaustora ou depuradora. */
+  funcao?: 'exaustora' | 'depuradora';
   /** Piramidal: teto (topo do tronco) e altura do painel vertical da frente. */
   tetoWidth?: number;
   tetoDepth?: number;

@@ -23,6 +23,7 @@ export interface PreenchimentoCalculadora {
   frisoFrente?: boolean; frisoLD?: boolean; frisoLE?: boolean; frisoLinhas?: number;
   frisoDistBase?: number; frisoDistEntre?: number;
   tipoFiltroInercial?: 'inclinado' | 'reto';
+  funcao?: 'exaustora' | 'depuradora';
   qtdLampadasManual?: number; qtdBotoesManual?: number;
   controle?: 'botoes' | 'botoeira';
   posicaoLampadas?: 'frente' | 'parede';
@@ -50,7 +51,7 @@ function dosParametrosSalvos(c: CoifaParamsSalvos): PreenchimentoCalculadora {
     material: c.material, larguraPadrao: c.larguraPadrao, larguraPadraoCarenagem: c.larguraPadraoCarenagem,
     tipoAplicacao: c.tipoAplicacao, tipoInstalacao: c.tipoInstalacao, filtro: c.filtro, coletor: c.coletor,
     frisoFrente: c.frisoFrente, frisoLD: c.frisoLD, frisoLE: c.frisoLE, frisoLinhas: c.frisoLinhas,
-    frisoDistBase: c.frisoDistBase, frisoDistEntre: c.frisoDistEntre, tipoFiltroInercial: c.tipoFiltroInercial,
+    frisoDistBase: c.frisoDistBase, frisoDistEntre: c.frisoDistEntre, tipoFiltroInercial: c.tipoFiltroInercial, funcao: c.funcao,
     qtdLampadasManual: c.qtdLampadas, qtdBotoesManual: c.qtdBotoes,
     controle: c.controle ?? 'botoeira', posicaoLampadas: c.posicaoLampadas, posicaoComando: c.posicaoComando,
     comCarenagem: c.comCarenagem, outros: c.outros, paintingCost: c.paintingCost,

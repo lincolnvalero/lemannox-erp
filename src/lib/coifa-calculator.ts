@@ -11,6 +11,7 @@
 // em lote da Tabela de Preços.
 
 import type { CalculatorReferenceData, RawMaterial } from './types';
+import { desenhoDefinido } from './coifa-desenho';
 
 export type ModeloCoifa = 'Box' | 'Piramidal' | 'Linea' | 'Tube';
 export type TipoAplicacao = 'Cozinha' | 'Churrasqueira';
@@ -211,6 +212,20 @@ function custoGrupoChapa(metragemMm: number, larguraPadrao: number, chapa: RawMa
   return { cost: chapas * chapa.unitCost, chapas };
 }
 
+/**
+ * Mão de obra da tabela (`mao_de_obra`) para um modelo e uma medida: a largura, ou a altura na Tube. Na Ilha soma o
+ * acréscimo da coluna "Ilha". `base` é null quando a tabela não tem faixa para a medida. Usada pelo cálculo e pela
+ * sugestão de valor da OS.
+ */
+export function maoDeObraDaTabela(
+  ref: CalculatorReferenceData, modelo: string, width: number, height: number, tipoInstalacao: string,
+): { base: number | null; acrescimoIlha: number; total: number } {
+  const medida = modelo === 'Tube' ? height : width;
+  const row = findByMedidaFaixa(ref.maoDeObra.filter(r => r.modelo === modelo), medida);
+  const ilha = tipoInstalacao === 'Ilha' ? (findByMedidaFaixa(ref.maoDeObra.filter(r => r.modelo === 'Ilha'), medida)?.valor ?? 0) : 0;
+  return { base: row ? row.valor : null, acrescimoIlha: ilha, total: (row?.valor ?? 0) + ilha };
+}
+
 export function calculateCoifa(input: CoifaCalculatorInput, ref: CalculatorReferenceData): CoifaCalculationResult {
   const details: CalculationDetail[] = [];
   const warnings: string[] = [];
@@ -277,9 +292,18 @@ export function calculateCoifa(input: CoifaCalculatorInput, ref: CalculatorRefer
   } else {
     const chapaFrente = findChapaEstoque(materiaisEstoque, input.material, 22, larguraPadrao);
     if (!chapaFrente) warnings.push(`Chapa ${input.material} bitola 22 / ${larguraPadrao}mm não encontrada no Estoque.`);
-    const metragemFrenteLaterais = width + depth + depth;
+    // Box: a parte de baixo da costa é em chapa 22 (Levi, 13/11 e 17/11), então entra no consumo da chapa 22.
+    // Entra proporcional à área: largura × altura aberta da peça ÷ largura da chapa (1250), em mm de chapa.
+    let metragemCostaBaixo = 0;
+    if (input.modelo === 'Box') {
+      const dz = desenhoDefinido(ref.parametros);
+      const retorno = Math.max(dz.costaRetornoMin, depth - dz.costaRetornoDesconto);
+      const alturaBaixo = dz.costaAbaDivisao + retorno + dz.costaDegrau + dz.costaAba + dz.costaDobraExtra + dz.costaBainha;
+      metragemCostaBaixo = Math.round((width * alturaBaixo) / dz.larguraChapa);
+    }
+    const metragemFrenteLaterais = width + depth + depth + metragemCostaBaixo;
     const { cost: costFrente, chapas: chapasFrente } = custoGrupoChapa(metragemFrenteLaterais, larguraPadrao, chapaFrente);
-    details.push({ label: 'Chapa (Frente/Laterais)', value: `${chapasFrente.toFixed(2)} un. — ${brl(costFrente)}` });
+    details.push({ label: metragemCostaBaixo > 0 ? `Chapa (Frente/Laterais + costa de baixo, ${metragemCostaBaixo}mm eq.)` : 'Chapa (Frente/Laterais)', value: `${chapasFrente.toFixed(2)} un. — ${brl(costFrente)}` });
 
     const chapaCostasTeto = findChapaEstoque(materiaisEstoque, input.material, 24, larguraPadrao);
     if (!chapaCostasTeto) warnings.push(`Chapa ${input.material} bitola 24 / ${larguraPadrao}mm não encontrada no Estoque.`);
@@ -430,17 +454,14 @@ export function calculateCoifa(input: CoifaCalculatorInput, ref: CalculatorRefer
   // deixaria a mão de obra igual para qualquer altura, o que é o próprio
   // erro que o Levi apontou. A medida usada é a ALTURA (mesmo princípio da
   // carenagem da Línea).
-  const medidaMaoDeObra = input.modelo === 'Tube' ? height : width;
-  const maoDeObraRow = findByMedidaFaixa(ref.maoDeObra.filter(r => r.modelo === input.modelo), medidaMaoDeObra);
-  let laborCost = maoDeObraRow?.valor ?? 0;
-  if (!maoDeObraRow) warnings.push(`Mão de obra não encontrada para o modelo ${input.modelo} nessa medida.`);
+  const mo = maoDeObraDaTabela(ref, input.modelo, width, height, input.tipoInstalacao);
+  let laborCost = mo.base ?? 0;
+  if (mo.base === null) warnings.push(`Mão de obra não encontrada para o modelo ${input.modelo} nessa medida.`);
   details.push({ label: `Mão de obra (${input.modelo})`, value: brl(laborCost) });
 
   if (input.tipoInstalacao === 'Ilha') {
-    const ilhaRow = findByMedidaFaixa(ref.maoDeObra.filter(r => r.modelo === 'Ilha'), medidaMaoDeObra);
-    const acrescimoIlha = ilhaRow?.valor ?? 0;
-    laborCost += acrescimoIlha;
-    details.push({ label: 'Acréscimo mão de obra (Instalação Ilha)', value: brl(acrescimoIlha) });
+    laborCost += mo.acrescimoIlha;
+    details.push({ label: 'Acréscimo mão de obra (Instalação Ilha)', value: brl(mo.acrescimoIlha) });
   }
 
   // ── 6. Outros + Pintura ──────────────────────────────────────────────────

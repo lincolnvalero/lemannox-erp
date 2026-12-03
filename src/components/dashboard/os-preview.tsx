@@ -5,6 +5,7 @@ import { Quote, OrdemServico } from "@/lib/types";
 import { getNfeSettings } from "@/app/actions/nfe";
 import { Button } from "@/components/ui/button";
 import { Printer } from "lucide-react";
+import { formatCurrency } from "@/lib/utils";
 
 interface Props {
   os: OrdemServico;
@@ -431,6 +432,21 @@ export function OsPreview({ os, quote }: Props) {
               </table>
             </div>
           </section>
+
+          {/* Operador e mão de obra */}
+          {(os.operador || os.maoDeObra !== undefined) && (
+            <section style={{ marginBottom: 26 }}>
+              <SectionLabel>Produção</SectionLabel>
+              <div style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
+                gap: 12,
+              }}>
+                {os.operador && <DeadlineCard label="Operador" date={os.operador} />}
+                {os.maoDeObra !== undefined && <DeadlineCard label="Mão de obra" date={formatCurrency(os.maoDeObra)} />}
+              </div>
+            </section>
+          )}
 
           {/* Prazos */}
           {(quote.deliveryTime || quote.manufacturingDeadline) && (
