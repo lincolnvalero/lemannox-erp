@@ -292,18 +292,23 @@ export function calculateCoifa(input: CoifaCalculatorInput, ref: CalculatorRefer
   } else {
     const chapaFrente = findChapaEstoque(materiaisEstoque, input.material, 22, larguraPadrao);
     if (!chapaFrente) warnings.push(`Chapa ${input.material} bitola 22 / ${larguraPadrao}mm não encontrada no Estoque.`);
-    // Box: a parte de baixo da costa é em chapa 22 (Levi, 13/11 e 17/11), então entra no consumo da chapa 22.
-    // Entra proporcional à área: largura × altura aberta da peça ÷ largura da chapa (1250), em mm de chapa.
+    // Box: a parte de baixo da costa é em chapa 22 (Levi, 13/11 e 17/11) e entra no consumo da chapa 22.
+    // Regra do Levi (03/12): largura × altura total da peça aberta — ex.: Box 930 × 620 × 747 → 928 × 185.
+    // Como o consumo da chapa é medido em mm de comprimento de chapa, a área vira comprimento ÷ largura da chapa.
+    // Só a Box; a Piramidal não tem essa regra.
     let metragemCostaBaixo = 0;
+    let medidaCostaBaixo = '';
     if (input.modelo === 'Box') {
       const dz = desenhoDefinido(ref.parametros);
       const retorno = Math.max(dz.costaRetornoMin, depth - dz.costaRetornoDesconto);
       const alturaBaixo = dz.costaAbaDivisao + retorno + dz.costaDegrau + dz.costaAba + dz.costaDobraExtra + dz.costaBainha;
-      metragemCostaBaixo = Math.round((width * alturaBaixo) / dz.larguraChapa);
+      const larguraPeca = width - 2 * dz.acrescimoDobra;
+      metragemCostaBaixo = (larguraPeca * alturaBaixo) / dz.larguraChapa;
+      medidaCostaBaixo = `${larguraPeca}×${alturaBaixo}`;
     }
     const metragemFrenteLaterais = width + depth + depth + metragemCostaBaixo;
     const { cost: costFrente, chapas: chapasFrente } = custoGrupoChapa(metragemFrenteLaterais, larguraPadrao, chapaFrente);
-    details.push({ label: metragemCostaBaixo > 0 ? `Chapa (Frente/Laterais + costa de baixo, ${metragemCostaBaixo}mm eq.)` : 'Chapa (Frente/Laterais)', value: `${chapasFrente.toFixed(2)} un. — ${brl(costFrente)}` });
+    details.push({ label: metragemCostaBaixo > 0 ? `Chapa (Frente/Laterais + costa de baixo ${medidaCostaBaixo})` : 'Chapa (Frente/Laterais)', value: `${chapasFrente.toFixed(2)} un. — ${brl(costFrente)}` });
 
     const chapaCostasTeto = findChapaEstoque(materiaisEstoque, input.material, 24, larguraPadrao);
     if (!chapaCostasTeto) warnings.push(`Chapa ${input.material} bitola 24 / ${larguraPadrao}mm não encontrada no Estoque.`);
