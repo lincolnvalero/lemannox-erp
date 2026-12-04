@@ -126,6 +126,7 @@ function paginaChapa(doc: jsPDF, d: DadosPdfPlanificacao, ch: ChapaEncaixada) {
     const pts = pp.peca.contorno.map((pt) => pontoNaChapa(pp, pt));
     for (let i = 0; i < pts.length - 1; i++) doc.line(X(pts[i][0]), Y(pts[i][1]), X(pts[i + 1][0]), Y(pts[i + 1][1]));
     pp.peca.furos.forEach((f) => { const [cx, cy] = pontoNaChapa(pp, [f.x, f.y]); doc.circle(X(cx), Y(cy), (f.d / 2) * s, 'S'); });
+    (pp.peca.recortes ?? []).forEach((r) => { const [x1, y1] = pontoNaChapa(pp, [r.x, r.y]), [x2, y2] = pontoNaChapa(pp, [r.x + r.w, r.y + r.h]); doc.rect(X(Math.min(x1, x2)), Y(Math.max(y1, y2)), Math.abs(x2 - x1) * s, Math.abs(y2 - y1) * s); });
     const [cx, cy] = pontoNaChapa(pp, [pp.peca.w / 2, pp.peca.h / 2]);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(7); doc.setTextColor(0);
     doc.text(pp.peca.nome, X(cx), Y(cy) - 0.5, { align: 'center' });
@@ -154,6 +155,8 @@ function paginaPeca(doc: jsPDF, d: DadosPdfPlanificacao, p: Peca) {
   // Contorno e furos.
   doc.setLineWidth(0.45); doc.setDrawColor(0);
   for (let i = 0; i < p.contorno.length - 1; i++) doc.line(c.X(p.contorno[i][0]), c.Y(p.contorno[i][1]), c.X(p.contorno[i + 1][0]), c.Y(p.contorno[i + 1][1]));
+  doc.setLineWidth(0.2);
+  (p.recortes ?? []).forEach((r) => doc.rect(c.X(r.x), c.Y(r.y + r.h), r.w * s, r.h * s));
   doc.setLineWidth(0.3);
   p.furos.forEach((f) => {
     doc.circle(c.X(f.x), c.Y(f.y), (f.d / 2) * s, 'S');
@@ -185,6 +188,20 @@ function paginaPeca(doc: jsPDF, d: DadosPdfPlanificacao, p: Peca) {
       const f = p.furos.find((q) => Math.abs(q.d - dia) < 0.01)!;
       doc.text(`Ø${fmt(dia)}`, c.X(f.x) + (dia / 2) * s + 1.5, c.Y(f.y) - (dia / 2) * s - 1, { align: 'left' });
     });
+  }
+  if (p.recortes && p.recortes.length) {
+    // Grades de slots: extensão de cada grade (e o tamanho/passo do slot na legenda).
+    const rs = p.recortes;
+    const xs = rs.map((r) => r.x), xe = rs.map((r) => r.x + r.w), ys = rs.map((r) => r.y), ye = rs.map((r) => r.y + r.h);
+    const meio = p.w / 2;
+    const gEsq = rs.filter((r) => r.x < meio), gDir = rs.filter((r) => r.x >= meio);
+    const ext = (g: typeof rs) => [Math.min(...g.map((r) => r.x)), Math.max(...g.map((r) => r.x + r.w))];
+    cadeiaH(doc, c, [0, ...ext(gEsq), ...(gDir.length ? ext(gDir) : []), p.w], topo - (p.furos.length ? 14 : 7), topo);
+    cadeiaV(doc, c, [0, Math.min(...ys), Math.max(...ye), p.h], dir + (p.furos.length ? 18 : 8), dir);
+    void xs; void xe;
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7); doc.setTextColor(0);
+    const r0 = rs[0];
+    doc.text(`Slots ${fmt(r0.w)} × ${fmt(r0.h)} mm — ${rs.length} no total`, MARGEM, PG_H - 12);
   }
   doc.setFontSize(7); doc.setTextColor(0, 120, 0);
   doc.text('--- dobra (referência)', PG_W - MARGEM, PG_H - 6, { align: 'right' });

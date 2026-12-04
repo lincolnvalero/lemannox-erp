@@ -11,6 +11,7 @@ import type { CoifaParamsSalvos, QuoteItem } from '@/lib/types';
 import { avaliarDesenhoDoItem, sugerirDadosDoItem, type AvaliacaoDesenho, type CoifaItemParams } from '@/lib/coifa-viewer-from-item';
 import { formatarMedidaCoifa } from '@/lib/coifa-padroes';
 import { POSICOES_COMANDO, type PosicaoComando } from '@/lib/coifa-furos';
+import { TUBE_DIAMETRO_PADRAO } from '@/lib/coifa-desenho';
 import { useContextoDesenho } from '@/components/dashboard/use-contexto-desenho';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -158,7 +159,7 @@ function formInicial(item: QuoteItem, atual?: AvaliacaoDesenho): Form {
     modelo: base.modelo ?? '',
     mount: base.tipoInstalacao ?? 'Parede',
     aplicacao: base.tipoAplicacao ?? 'Cozinha',
-    L: txt(base.modelo === 'Tube' && !base.width ? 500 : base.width), P: txt(base.depth), A: txt(base.height),
+    L: txt(base.modelo === 'Tube' && !base.width ? TUBE_DIAMETRO_PADRAO : base.width), P: txt(base.depth), A: txt(base.height),
     tetoL: txt(base.tetoWidth), tetoP: txt(base.tetoDepth), painel: base.alturaPainel === undefined ? '' : String(base.alturaPainel),
     carL: txt(base.carenagemWidth), carP: txt(base.carenagemDepth), carA: txt(base.carenagemHeight),
     lamp: String(base.qtdLampadas ?? 0), bot: String(base.qtdBotoes ?? 0),

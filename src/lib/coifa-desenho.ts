@@ -3,6 +3,9 @@
 // parametros_globais (editáveis na Memória de Cálculos); os valores abaixo são
 // os iniciais. Módulo puro: usado pelo 3D, pelos furos e pela planificação.
 
+/** Diâmetro inicial da Tube na Calculadora (Levi, 04/12: deixou de ser fixo em 500; agora é livre, a partir de 400). */
+export const TUBE_DIAMETRO_PADRAO = 400;
+
 export type ParametrosDesenho = {
   // ── Furos ──
   /** Diâmetro dos 5 furos da botoeira (mm). */
@@ -14,10 +17,8 @@ export type ParametrosDesenho = {
   /** Diâmetro dos furos das lâmpadas (mm). */
   furoLampadaCozinha: number;
   furoLampadaChurrasqueira: number;
-  /** Distância da lateral da coifa à 1ª lâmpada: até `lampLimite` de largura, `lampPercentual`% da largura; acima, `lampFixa` mm. */
-  lampPercentual: number;
-  lampLimite: number;
-  lampFixa: number;
+  /** Distância da lateral da coifa ao CENTRO do furo da 1ª (e da última) lâmpada — 200 mm para todas as coifas (Levi, 04/12). */
+  lampDistanciaCentro: number;
   // ── Dobras e chapa ──
   /** A dobradeira "aumenta" 1mm a cada dobra: peça aberta = medida final − dobras × este valor. */
   acrescimoDobra: number;
@@ -53,12 +54,37 @@ export type ParametrosDesenho = {
   frisoCentro: number;       // peça do friso: parte central (20)
   frisoAba: number;          // peça do friso: cada aba (10)
   frisoAbaParte: number;     // abas dos pedaços (frente e laterais) acima e abaixo do friso (20 — Levi, 01/11)
+  // ── Línea, só o corpo (do exemplo "Coifa Línea Orlando", 900 × 650 × 150; Levi, 04/12) ──
+  lineaBainhaFrente: number;   // bainha de baixo da frente (15)
+  lineaBainhaCosta: number;    // bainha de baixo da costa (20, como no exemplo)
+  lineaAbaTeto: number;        // aba depois da parte que vira o teto (20)
+  lineaBainhaTopo: number;     // bainha final em cima (10)
+  lineaFuroCarenagem: number;  // furos de aparafusar a carenagem (8)
+  lineaEspacoFurosCarenagem: number; // entre os 3 furos da carenagem, de centro a centro (105)
+  lineaFuroLogo: number;       // furos do logo (5,5)
+  lineaEspacoFurosLogo: number;// entre os 2 furos do logo (68,5)
+  lineaBandejaLargura: number; // tiras das bandejas dos filtros (50)
+  lineaBandejaAba: number;     // abas das tiras (15)
+  lineaLateralAba: number;     // abas das laterais da coifa (20)
+  lineaTetoLateralAba: number; // aba das peças laterais do teto (20)
+  // ── Tube (do exemplo "Coifa Tube Orlando", Ø450 × 915 depuradora; Levi, 04/12) ──
+  tubeAba: number;             // aba de solda/emenda de cada lado (10)
+  tubeBotoeiraY: number;       // 1º furo da botoeira, da borda de baixo (50)
+  tubeBotoeiraDesloc: number;  // botoeira deslocada p/ a esquerda do centro da peça (10,6, como no DXF)
+  tubeSlotLargura: number;     // slot da depuração (10)
+  tubeSlotAltura: number;      // (25)
+  tubeSlotPassoX: number;      // (15)
+  tubeSlotPassoY: number;      // (30)
+  tubeSlotColunas: number;     // (6)
+  tubeSlotLinhas: number;      // (5 no DXF; o PDF desenha 6)
+  tubeGradeMargemLado: number; // da lateral da peça até a grade (17,5)
+  tubeGradeMargemTopo: number; // do topo da peça até a grade (30)
 };
 
 export const DESENHO_INICIAL: ParametrosDesenho = {
   furoBotoeira: 8.3, espacoBotoeira: 20, furoBotao: 19,
   furoLampadaCozinha: 56, furoLampadaChurrasqueira: 60,
-  lampPercentual: 20, lampLimite: 1000, lampFixa: 200,
+  lampDistanciaCentro: 200,
   acrescimoDobra: 1, espessura22: 0.8, espessura24: 0.6,
   margemChapa: 5, espacoPecas: 5, larguraChapa: 1250,
   abaTopo: 20, frenteRetorno: 35, frentePainel: 90, frenteAba: 40, frenteBainha: 10, frentePainelRecuo: 51,
@@ -66,13 +92,19 @@ export const DESENHO_INICIAL: ParametrosDesenho = {
   lateralAba: 20, tampaFolga: 20, alivioLargura: 8.7, alivioAltura: 15,
   piramidalBainha: 15,
   frisoCentro: 20, frisoAba: 10, frisoAbaParte: 20,
+  lineaBainhaFrente: 15, lineaBainhaCosta: 20, lineaAbaTeto: 20, lineaBainhaTopo: 10,
+  lineaFuroCarenagem: 8, lineaEspacoFurosCarenagem: 105, lineaFuroLogo: 5.5, lineaEspacoFurosLogo: 68.5,
+  lineaBandejaLargura: 50, lineaBandejaAba: 15, lineaLateralAba: 20, lineaTetoLateralAba: 20,
+  tubeAba: 10, tubeBotoeiraY: 50, tubeBotoeiraDesloc: 10.6,
+  tubeSlotLargura: 10, tubeSlotAltura: 25, tubeSlotPassoX: 15, tubeSlotPassoY: 30,
+  tubeSlotColunas: 6, tubeSlotLinhas: 5, tubeGradeMargemLado: 17.5, tubeGradeMargemTopo: 30,
 };
 
 /** Chave em parametros_globais de cada campo. */
 export const CHAVE_DESENHO: Record<keyof ParametrosDesenho, string> = {
   furoBotoeira: 'desenho_furo_botoeira', espacoBotoeira: 'desenho_espaco_botoeira', furoBotao: 'desenho_furo_botao',
   furoLampadaCozinha: 'desenho_furo_lampada_cozinha', furoLampadaChurrasqueira: 'desenho_furo_lampada_churrasqueira',
-  lampPercentual: 'desenho_lamp_percentual', lampLimite: 'desenho_lamp_limite', lampFixa: 'desenho_lamp_fixa',
+  lampDistanciaCentro: 'desenho_lamp_distancia_centro',
   acrescimoDobra: 'desenho_acrescimo_dobra', espessura22: 'desenho_espessura_22', espessura24: 'desenho_espessura_24',
   margemChapa: 'desenho_margem_chapa', espacoPecas: 'desenho_espaco_pecas', larguraChapa: 'desenho_largura_chapa',
   abaTopo: 'desenho_box_aba_topo', frenteRetorno: 'desenho_box_frente_retorno', frentePainel: 'desenho_box_frente_painel',
@@ -82,6 +114,17 @@ export const CHAVE_DESENHO: Record<keyof ParametrosDesenho, string> = {
   lateralAba: 'desenho_box_lateral_aba', tampaFolga: 'desenho_box_tampa_folga',
   alivioLargura: 'desenho_box_alivio_largura', alivioAltura: 'desenho_box_alivio_altura',
   piramidalBainha: 'desenho_piramidal_bainha',
+  lineaBainhaFrente: 'desenho_linea_bainha_frente', lineaBainhaCosta: 'desenho_linea_bainha_costa',
+  lineaAbaTeto: 'desenho_linea_aba_teto', lineaBainhaTopo: 'desenho_linea_bainha_topo',
+  lineaFuroCarenagem: 'desenho_linea_furo_carenagem', lineaEspacoFurosCarenagem: 'desenho_linea_espaco_furos_carenagem',
+  lineaFuroLogo: 'desenho_linea_furo_logo', lineaEspacoFurosLogo: 'desenho_linea_espaco_furos_logo',
+  lineaBandejaLargura: 'desenho_linea_bandeja_largura', lineaBandejaAba: 'desenho_linea_bandeja_aba',
+  lineaLateralAba: 'desenho_linea_lateral_aba', lineaTetoLateralAba: 'desenho_linea_teto_lateral_aba',
+  tubeAba: 'desenho_tube_aba', tubeBotoeiraY: 'desenho_tube_botoeira_y', tubeBotoeiraDesloc: 'desenho_tube_botoeira_desloc',
+  tubeSlotLargura: 'desenho_tube_slot_largura', tubeSlotAltura: 'desenho_tube_slot_altura',
+  tubeSlotPassoX: 'desenho_tube_slot_passo_x', tubeSlotPassoY: 'desenho_tube_slot_passo_y',
+  tubeSlotColunas: 'desenho_tube_slot_colunas', tubeSlotLinhas: 'desenho_tube_slot_linhas',
+  tubeGradeMargemLado: 'desenho_tube_grade_margem_lado', tubeGradeMargemTopo: 'desenho_tube_grade_margem_topo',
   frisoCentro: 'desenho_friso_centro', frisoAba: 'desenho_friso_aba', frisoAbaParte: 'desenho_friso_aba_parte',
 };
 
@@ -97,21 +140,14 @@ export function desenhoDefinido(parametros: Record<string, number | undefined> |
 }
 
 /**
- * Distância da lateral da coifa à BORDA do furo da 1ª (e da última) lâmpada:
- * 20% da largura até 1000mm, 200mm acima (Levi, 22/10: vale até a borda do furo).
+ * Centros (x, a partir do centro da coifa) das `n` lâmpadas numa fileira de largura `largura`. A 1ª e a última
+ * ficam com o CENTRO do furo a `lampDistanciaCentro` (200 mm) da lateral — regra do Levi de 04/12, para todas as
+ * coifas; as demais, a distâncias iguais entre si.
  */
-export const distanciaLampadaBorda = (largura: number, p: ParametrosDesenho) =>
-  largura <= p.lampLimite ? (p.lampPercentual / 100) * largura : p.lampFixa;
-
-/**
- * Centros (x, a partir do centro da coifa) das `n` lâmpadas de diâmetro
- * `diametro` numa fileira de largura `largura`. A 1ª e a última têm a borda do
- * furo a `distanciaLampadaBorda` da lateral; as demais, a distâncias iguais.
- */
-export function posicoesLampadasX(n: number, largura: number, p: ParametrosDesenho, diametro: number): number[] {
+export function posicoesLampadasX(n: number, largura: number, p: ParametrosDesenho, _diametro?: number): number[] {
   if (n <= 0) return [];
   if (n === 1) return [0];
-  const d = distanciaLampadaBorda(largura, p) + diametro / 2;
+  const d = Math.min(p.lampDistanciaCentro, largura / 2);
   const x0 = -largura / 2 + d;
   const x1 = largura / 2 - d;
   return Array.from({ length: n }, (_, i) => x0 + ((x1 - x0) * i) / (n - 1));

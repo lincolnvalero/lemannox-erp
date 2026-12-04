@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { planejarFuros, resumoFuros, type PosicaoLampadas, type PosicaoComando } from '@/lib/coifa-furos';
-import type { ParametrosDesenho } from '@/lib/coifa-desenho';
+import { TUBE_DIAMETRO_PADRAO, type ParametrosDesenho } from '@/lib/coifa-desenho';
 import type { TipoControle } from '@/lib/coifa-calculator';
 
 export type CoifaViewerModelo = 'Box' | 'Piramidal' | 'Linea' | 'Tube';
@@ -574,8 +574,8 @@ export const CoifaViewer3D = forwardRef<CoifaViewer3DHandle, CoifaViewer3DProps>
     };
 
     const { modelo, depth } = props;
-    // Tube: `width` é o diâmetro (500mm quando vem da Calculadora; itens antigos podem ter outro).
-    const width = modelo === 'Tube' ? (props.width > 0 ? props.width : 500) : props.width;
+    // Tube: `width` é o diâmetro (livre na Calculadora).
+    const width = modelo === 'Tube' ? (props.width > 0 ? props.width : TUBE_DIAMETRO_PADRAO) : props.width;
     const height = Math.max(1, props.height);
     const gap = Math.max(width, depth, height) * 0.12;
 

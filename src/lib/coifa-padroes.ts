@@ -2,6 +2,8 @@
 // usadas pelo gerador (preço) e pelo desenho 3D dos itens de catálogo no
 // orçamento — se mudarem aqui, os dois continuam batendo.
 
+import { TUBE_DIAMETRO_PADRAO } from './coifa-desenho';
+
 /**
  * Valores iniciais das medidas do corpo na Tabela de Preços — o usuário pode
  * trocá-los (ver `loteDefinido` e a janela "Medidas padrão da Tabela").
@@ -68,7 +70,7 @@ export const CATEGORIA_COIFA_CHURRASQUEIRA = 'Coifa de Churrasqueira';
 
 /** Texto da coluna "Medida" de uma coifa calculada na Calculadora. */
 export function formatarMedidaCoifa(modelo: ModeloCoifaTabela, width: number, depth: number, height: number): string {
-  return modelo === 'Tube' ? `Ø500 x ${height}mm` : `${width}x${depth}x${height}mm`;
+  return modelo === 'Tube' ? `Ø${width > 0 ? width : TUBE_DIAMETRO_PADRAO} x ${height}mm` : `${width}x${depth}x${height}mm`;
 }
 
 /** Largura até a qual a tabela usa as medidas "pequenas" de carenagem/teto (Levi, 15/10). */

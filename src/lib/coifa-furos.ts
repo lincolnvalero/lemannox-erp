@@ -11,7 +11,7 @@
 // para cima.
 
 import type { TipoControle } from './coifa-calculator';
-import { DESENHO_INICIAL, diametroFuroLampada, posicoesLampadasX, type ParametrosDesenho } from './coifa-desenho';
+import { DESENHO_INICIAL, TUBE_DIAMETRO_PADRAO, diametroFuroLampada, posicoesLampadasX, type ParametrosDesenho } from './coifa-desenho';
 
 /** Onde ficam as lâmpadas numa coifa de Parede (na Ilha é sempre metade/metade). */
 export type PosicaoLampadas = 'frente' | 'parede';
@@ -111,7 +111,7 @@ const MAX_FUROS = 50;
 export function planejarFuros(e: EntradaFuros): PlanoFuros {
   const D = e.desenho ?? DESENHO_INICIAL;
   const tube = e.modelo === 'Tube';
-  const diametroTube = e.width > 0 ? e.width : 500;
+  const diametroTube = e.width > 0 ? e.width : TUBE_DIAMETRO_PADRAO;
   const largura = tube ? diametroTube : e.width;
   const profundidade = tube ? diametroTube : e.depth;
 

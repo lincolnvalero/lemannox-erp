@@ -43,6 +43,10 @@ function ChapaSvg({ chapa }: { chapa: ChapaEncaixada }) {
           return (
             <g key={pp.peca.id}>
               <polygon points={pts} fill="#e0f2fe" stroke="#0369a1" strokeWidth={3} />
+              {(pp.peca.recortes ?? []).map((r, i) => {
+                const [x1, y1] = pontoNaChapa(pp, [r.x, r.y]), [x2, y2] = pontoNaChapa(pp, [r.x + r.w, r.y + r.h]);
+                return <rect key={`r${i}`} x={Math.min(x1, x2)} y={Math.min(y1, y2)} width={Math.abs(x2 - x1)} height={Math.abs(y2 - y1)} fill="#fff" stroke="#0369a1" strokeWidth={2} />;
+              })}
               {pp.peca.furos.map((f, i) => {
                 const [cx, cy] = pontoNaChapa(pp, [f.x, f.y]);
                 return <circle key={i} cx={cx} cy={cy} r={f.d / 2} fill="#fff" stroke="#0369a1" strokeWidth={3} />;
@@ -62,7 +66,7 @@ function ChapaSvg({ chapa }: { chapa: ChapaEncaixada }) {
 export function PlanificacaoCoifa({ entrada, modelo, desenho, nomeArquivo }: Props) {
   const [aberto, setAberto] = useState(false);
   const [comprimento, setComprimento] = useState(2000);
-    const ehBox = modelo === 'Box' || modelo === 'Piramidal'; // modelos com planificação
+    const ehBox = true; // todos os modelos têm planificação (Línea sem a carenagem)
 
   const resultado = useMemo(() => {
     if (!aberto || !entrada || !ehBox) return null;
@@ -111,19 +115,13 @@ export function PlanificacaoCoifa({ entrada, modelo, desenho, nomeArquivo }: Pro
           <li>Botão: Ø{desenho.furoBotao}</li>
           <li className="col-span-2">Friso: peça própria (centro {desenho.frisoCentro} mm + 2 abas de {desenho.frisoAba} mm); a frente é cortada em pedaços com abas de {desenho.frisoAbaParte} mm.</li>
           <li className="col-span-2">
-            Lâmpadas: até {desenho.lampLimite} mm de largura → {desenho.lampPercentual}% da largura da lateral ao 1º furo; acima → {desenho.lampFixa} mm.
+            Lâmpadas: centro do furo a {desenho.lampDistanciaCentro} mm da lateral da coifa (as demais, igualmente espaçadas).
           </li>
         </ul>
-        {!ehBox && (
-          <p className="text-xs rounded-md border border-amber-500/50 bg-amber-500/10 p-2">
-            A planificação existe para a Box e a Piramidal. Línea e Tube precisam de um exemplo (DXF + PDF) do Adriano
-            para que as dobras, abas e o teto saiam certos — sem isso o ERP não inventa medida de corte.
-          </p>
-        )}
         <Button type="button" variant="outline" disabled={!entrada || !ehBox} onClick={() => setAberto(true)}>
           <Ruler className="mr-2 h-4 w-4" />Planificar e gerar DXF
         </Button>
-        {!entrada && ehBox && <p className="text-xs text-muted-foreground">Preencha largura, profundidade e altura (e o teto, na Piramidal).</p>}
+        {!entrada && ehBox && <p className="text-xs text-muted-foreground">Preencha as medidas (Piramidal: o teto; Línea: a carenagem; Tube: diâmetro e altura).</p>}
       </CardContent>
 
       <Dialog open={aberto} onOpenChange={setAberto}>

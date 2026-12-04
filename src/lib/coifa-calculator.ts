@@ -22,7 +22,7 @@ export type ColetorTipo = 'nenhum' | 'simples' | 'duplo';
 export type TipoControle = 'botoes' | 'botoeira';
 
 export interface CoifaCalculatorInput {
-  width: number;  // largura (mm) — ignorado para Tube: o diâmetro é sempre fixo em 500mm
+  width: number;  // largura (mm) — na Tube é o diâmetro (livre desde 04/12), mas o PREÇO continua sem depender dele (usa 500 nas tabelas)
   depth: number;  // profundidade (mm) — não usado para Tube (cilíndrica, sem profundidade)
   height: number; // altura (mm) — para Tube, alimenta o corpo cilíndrico (bitola 24) e a mão de obra
   modelo: ModeloCoifa;
@@ -231,9 +231,8 @@ export function calculateCoifa(input: CoifaCalculatorInput, ref: CalculatorRefer
   const warnings: string[] = [];
   const p = ref.parametros;
   const { depth, height, larguraPadrao } = input;
-  // O diâmetro da Tube é sempre 500mm (fixo) — qualquer valor de largura
-  // recebido é ignorado para esse modelo, conforme instrução explícita
-  // ("O diâmetro será sempre considerado 500mm").
+  // Preço da Tube: as tabelas (iluminação etc.) foram feitas para Ø500 e só a altura entra no consumo de chapa
+  // e na mão de obra. Desde 04/12 o diâmetro é livre na Calculadora (só desenho); o preço segue sem depender dele.
   const width = input.modelo === 'Tube' ? 500 : input.width;
   const materiaisEstoque = ref.materiaisEstoque ?? [];
   const eletricos = ref.eletricosEstoque ?? [];

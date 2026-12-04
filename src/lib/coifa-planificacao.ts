@@ -8,7 +8,7 @@
 // (como no CAD). Internamente as medidas "de cima para baixo" (yTopo) são
 // convertidas na hora de montar o contorno.
 
-import { distanciaLampadaBorda, diametroFuroLampada, type ParametrosDesenho } from './coifa-desenho';
+import { diametroFuroLampada, type ParametrosDesenho } from './coifa-desenho';
 import { FURO_PADRAO, type PosicaoComando } from './coifa-furos';
 
 export type Ponto = [number, number];
@@ -27,11 +27,18 @@ export interface Peca {
   furos: FuroPeca[];
   /** Linhas de dobra: [x1, y1, x2, y2]. */
   dobras: [number, number, number, number][];
+  /** Recortes retangulares (ex.: slots da depuração): canto inferior esquerdo + tamanho. */
+  recortes?: { x: number; y: number; w: number; h: number }[];
 }
 
 export interface EntradaPlanificacao {
   /** Modelo a planificar (padrão Box). */
-  modelo?: 'Box' | 'Piramidal';
+  modelo?: 'Box' | 'Piramidal' | 'Linea' | 'Tube';
+  /** Línea: medidas da carenagem (largura e profundidade definem o recorte do teto); a carenagem em si não entra no desenho. */
+  carenagemWidth?: number;
+  carenagemDepth?: number;
+  /** Línea: com os 2 furos do logo (nem toda Línea leva). */
+  logo?: boolean;
   /** Filtro e tipo do filtro inercial (Levi, 13/11): informados, mas por ora não mudam as peças (Levi, 17/11) — o DXF do reto, se mudar algo, virá depois. */
   filtro?: 'nenhum' | 'aluminio' | 'inercial_430' | 'inercial_304';
   tipoFiltroInercial?: 'inclinado' | 'reto';
@@ -75,11 +82,11 @@ function repartirLampadas(e: EntradaPlanificacao): { frente: number; fundo: numb
   return e.posicaoLampadas === 'parede' ? { frente: 0, fundo: n } : { frente: n, fundo: 0 };
 }
 
-/** Lâmpadas numa faixa [x0, x1] da peça aberta: a borda do furo da 1ª/última fica a `distanciaLampadaBorda` da lateral da coifa (x0 e x1). */
-function lampadasNaFaixa(n: number, x0: number, x1: number, larguraCoifa: number, diametro: number, p: ParametrosDesenho): number[] {
+/** Lâmpadas numa faixa [x0, x1] da peça aberta: o centro do furo da 1ª/última fica a `lampDistanciaCentro` da lateral da coifa (x0 e x1). */
+function lampadasNaFaixa(n: number, x0: number, x1: number, _larguraCoifa: number, _diametro: number, p: ParametrosDesenho): number[] {
   if (n <= 0) return [];
   if (n === 1) return [(x0 + x1) / 2];
-  const d = distanciaLampadaBorda(larguraCoifa, p) + diametro / 2;
+  const d = Math.min(p.lampDistanciaCentro, (x1 - x0) / 2);
   const a = x0 + d, b = x1 - d;
   return Array.from({ length: n }, (_, i) => a + ((b - a) * i) / (n - 1));
 }
@@ -287,7 +294,181 @@ export function planificarBox(e: EntradaPlanificacao, p: ParametrosDesenho): Res
 
 /** Planifica o modelo pedido (hoje Box e Piramidal). */
 export function planificar(e: EntradaPlanificacao, p: ParametrosDesenho): ResultadoPecas {
-  return e.modelo === 'Piramidal' ? planificarPiramidal(e, p) : planificarBox(e, p);
+  if (e.modelo === 'Piramidal') return planificarPiramidal(e, p);
+  if (e.modelo === 'Linea') return planificarLinea(e, p);
+  if (e.modelo === 'Tube') return planificarTube(e, p);
+  return planificarBox(e, p);
+}
+
+/** Espelha a peça na horizontal (para o par esquerdo/direito: a chapa é cortada com o PVC para cima). */
+function espelharPeca(pc: Peca, sufixoId: string, sufixoNome: string): Peca {
+  const mx = (x: number) => arred(pc.w - x);
+  return {
+    ...pc, id: `${pc.id}${sufixoId}`, nome: `${pc.nome}${sufixoNome}`,
+    contorno: pc.contorno.map(([x, y]) => [mx(x), y] as Ponto),
+    furos: pc.furos.map((f) => ({ ...f, x: mx(f.x) })),
+    dobras: pc.dobras.map(([x1, y1, x2, y2]) => [mx(x1), y1, mx(x2), y2] as [number, number, number, number]),
+    recortes: pc.recortes?.map((r) => ({ ...r, x: mx(r.x + r.w) })),
+  };
+}
+
+// ── LÍNEA (só o corpo, sem a carenagem) ─────────────────────────────────────
+// Do exemplo "Coifa Línea Orlando" (900 × 650 × 150, carenagem 350 × 300; Levi, 04/12):
+// frente e costa (898 × 456): bainha 15, painel das lâmpadas 90, face (altura − 2 dobras = 148), a parte que vira o
+// teto ((P − profundidade da carenagem)/2 − 2 dobras = 173), aba 20 e bainha 10; duas peças laterais do teto
+// (274 + 20 × 298 + 20 + 20), que com as partes de 173 fecham o teto deixando o recorte da carenagem; duas tiras
+// das bandejas dos filtros (50 × 468 + 2 abas de 15); e as duas laterais da coifa (altura × profundidade).
+function planificarLinea(e: EntradaPlanificacao, p: ParametrosDesenho): ResultadoPecas {
+  const avisos: string[] = [];
+  const L = e.width, P = e.depth, A = e.height;
+  const cw = e.carenagemWidth ?? 0, cd = e.carenagemDepth ?? 0;
+  const a = p.acrescimoDobra;
+  if (!(cw > 0 && cd > 0 && cw < L && cd < P)) {
+    return { pecas: [], avisos: ['Línea: informe a largura e a profundidade da carenagem (menores que as da coifa) — elas definem o recorte do teto.'] };
+  }
+  if (!(A > 2 * a)) return { pecas: [], avisos: ['Línea: a altura do corpo é pequena demais para planificar.'] };
+
+  const ilha = e.mount === 'Ilha';
+  const W = arred(L - 2 * a);
+  const face = arred(A - 2 * a);
+  // Parte que vira o teto: Ilha, metade para a frente e metade para a costa; Parede, o recorte fica no fundo (tudo na frente).
+  const faixaFrente = ilha ? (P - cd) / 2 : P - cd;
+  const faixaCosta = ilha ? (P - cd) / 2 : 0;
+  const flapFrente = arred(faixaFrente - 2 * a);
+  const flapCosta = faixaCosta > 0 ? arred(faixaCosta - 2 * a) : 0;
+  const lamp = repartirLampadas(e);
+  const dL = diametroFuroLampada(e.aplicacao, p);
+  const nBot = Math.max(0, Math.round(e.qtdBotoes));
+  if (flapFrente <= 0) avisos.push('Línea: a carenagem ocupa a profundidade inteira — não sobra faixa de teto na frente.');
+
+  const faceFrente = (id: string, nome: string, bainha: number, flap: number, lampadas: number, comComando: boolean): Peca => {
+    const yPainel = bainha;                         // início do painel das lâmpadas
+    const yFace = yPainel + p.frentePainel;         // início da face
+    const yFlap = yFace + face;                     // início da parte do teto
+    const yAba = yFlap + flap;                      // início da aba
+    const yTopo = yAba + p.lineaAbaTeto;            // início da bainha final
+    const H = arred(yTopo + p.lineaBainhaTopo);
+    const furos: FuroPeca[] = [];
+    lampadasNaFaixa(lampadas, 0, W, L, dL, p).forEach((x) => furos.push({ x: arred(x), y: arred(yPainel + p.frentePainel / 2), d: dL }));
+    if (flap > 0) {
+      // 3 furos de aparafusar a carenagem, na aba.
+      [-1, 0, 1].forEach((k) => furos.push({ x: arred(W / 2 + k * p.lineaEspacoFurosCarenagem), y: arred(yAba + p.lineaAbaTeto / 2), d: p.lineaFuroCarenagem }));
+    }
+    const yMeioFace = arred(yFace + face / 2);
+    if (e.logo) {
+      [-1, 1].forEach((k) => furos.push({ x: arred(W / 2 + (k * p.lineaEspacoFurosLogo) / 2), y: yMeioFace, d: p.lineaFuroLogo }));
+    }
+    if (comComando && nBot > 0) {
+      const [lado, alinh] = (e.posicaoComando ?? 'frente-centro').split('-') as ['frente' | 'embaixo', 'esquerda' | 'centro' | 'direita'];
+      if (lado === 'embaixo') avisos.push('Línea: comando "embaixo" ainda não tem regra de oficina — desenhado na face da frente.');
+      const dia = e.tipoControle === 'botoeira' ? p.furoBotoeira : p.furoBotao;
+      const nF = e.tipoControle === 'botoeira' ? FURO_PADRAO.botoesPorBotoeira : nBot;
+      const passo = e.tipoControle === 'botoeira' ? p.espacoBotoeira : dia + p.espacoBotoeira;
+      const total = (nF - 1) * passo;
+      const margem = 80;
+      const cx = alinh === 'esquerda' ? margem + total / 2 : alinh === 'direita' ? W - margem - total / 2 : W / 2;
+      if (e.logo && alinh === 'centro') avisos.push('Línea: o logo e o comando ficam no mesmo ponto (centro da face) — escolha outra posição do comando.');
+      for (let i = 0; i < nF; i++) furos.push({ x: arred(cx - total / 2 + i * passo), y: yMeioFace, d: dia });
+    }
+    const dobras: Peca['dobras'] = [yPainel, yFace, yFlap, ...(flap > 0 ? [yAba, yTopo] : [yTopo])]
+      .map((y) => [0, arred(y), W, arred(y)] as [number, number, number, number]);
+    const contorno: Ponto[] = [[0, 0], [W, 0], [W, H], [0, H], [0, 0]];
+    todosFurosDentro(nome, contorno, furos, avisos);
+    return { id, nome, bitola: 22, w: W, h: H, contorno, furos, dobras };
+  };
+  const frente = faceFrente('FRENTE', 'FRENTE', p.lineaBainhaFrente, flapFrente, lamp.frente, true);
+  const costa = faceFrente('COSTA', 'COSTA', p.lineaBainhaCosta, flapCosta, lamp.fundo, false);
+  if (!ilha) avisos.push('Línea de parede: a costa foi desenhada sem a parte do teto (o recorte da carenagem fica no fundo) — confirme com o Levi.');
+
+  // Peças laterais do teto (lados do recorte da carenagem): 274 + 20 × 298 + 20 + 20.
+  const lw = arred((L - cw) / 2 - a), lh = arred(cd - 2 * a), ab = p.lineaTetoLateralAba;
+  const hTeto = arred(ab + lh + ab);
+  const tetoLateral = (n: 1 | 2): Peca => ({
+    id: `TETO_LAT_${n}`, nome: `TETO LATERAL ${n}`, bitola: 22, w: arred(lw + ab), h: hTeto,
+    contorno: [[0, 0], [lw, 0], [lw, ab], [lw + ab, ab], [lw + ab, hTeto - ab], [lw, hTeto - ab], [lw, hTeto], [0, hTeto], [0, 0]],
+    furos: [{ x: arred(lw + ab / 2), y: arred(hTeto / 2), d: p.lineaFuroCarenagem }],
+    dobras: [[0, ab, lw, ab], [0, arred(hTeto - ab), lw, arred(hTeto - ab)], [lw, ab, lw, arred(hTeto - ab)]],
+  });
+
+  // Tiras das bandejas dos filtros: 50 × (P − 2 painéis − 2 dobras) + 2 abas de 15; par espelhado.
+  const comp = arred(P - 2 * p.frentePainel - 2 * a);
+  const bw = p.lineaBandejaLargura, ba = p.lineaBandejaAba;
+  const hB = arred(ba + comp + ba);
+  const bandeja: Peca = {
+    id: 'BANDEJA_1', nome: 'BANDEJA 1', bitola: 22, w: arred(bw + ba), h: hB,
+    contorno: [[0, 0], [bw, 0], [bw, ba], [bw + ba, ba], [bw + ba, ba + comp], [bw, ba + comp], [bw, hB], [0, hB], [0, 0]],
+    furos: [],
+    dobras: [[0, ba, bw, ba], [0, ba + comp, bw, ba + comp], [bw, ba, bw, ba + comp]],
+  };
+  if (comp <= 0) avisos.push('Línea: a profundidade é pequena demais para as bandejas dos filtros.');
+
+  // Laterais da coifa (pedido de 04/12): altura × profundidade. Parede: aba de 20 no fundo e embaixo; Ilha: só embaixo.
+  const la = p.lineaLateralAba;
+  const wb = arred(ilha ? P : P - a), hb = arred(A - a);
+  const wL = arred(ilha ? wb : wb + la), hL = arred(hb + la);
+  const lateralBase: Peca = {
+    id: 'LATERAL_COIFA_DIR', nome: 'LATERAL DA COIFA DIR', bitola: 22, w: wL, h: hL,
+    contorno: ilha
+      ? [[0, 0], [wb, 0], [wb, hL], [0, hL], [0, 0]]
+      : [[0, 0], [wb, 0], [wb, la], [wL, la], [wL, hL], [0, hL], [0, 0]],
+    furos: [],
+    dobras: ilha ? [[0, la, wb, la]] : [[0, la, wb, la], [wb, la, wb, hL]],
+  };
+
+  return {
+    pecas: [
+      frente, costa, tetoLateral(1), tetoLateral(2), bandeja, espelharPeca({ ...bandeja, id: 'BANDEJA_2', nome: 'BANDEJA 2' }, '', ''),
+      lateralBase, espelharPeca({ ...lateralBase, id: 'LATERAL_COIFA_ESQ', nome: 'LATERAL DA COIFA ESQ' }, '', ''),
+    ],
+    avisos: [...avisos, 'Línea: a carenagem e o comando eletrônico (recorte de 116 × 19) não entram no desenho.'],
+  };
+}
+
+// ── TUBE ────────────────────────────────────────────────────────────────────
+// Do exemplo "Coifa Tube Orlando" (Ø450 × 915, Ilha, depuradora; Levi, 04/12): o corpo é uma chapa 24 calandrada.
+// Ilha: 2 metades soldadas, cada uma com π·D/2 de área útil + 10 de aba de cada lado (706 + 20 = 726); Parede: peça
+// única (π·D + abas), com a emenda junto à parede e a botoeira do lado oposto. A depuradora leva duas grades de
+// slots 10 × 25 nos cantos de cima; a exaustora não tem os furos.
+function planificarTube(e: EntradaPlanificacao, p: ParametrosDesenho): ResultadoPecas {
+  const avisos: string[] = [];
+  const D = e.width, H = e.height;
+  if (!(D > 0 && H > 0)) return { pecas: [], avisos: ['Tube: informe o diâmetro e a altura.'] };
+  const ilha = e.mount === 'Ilha';
+  const util = Math.floor(ilha ? (Math.PI * D) / 2 : Math.PI * D);
+  const W = arred(util + 2 * p.tubeAba);
+  const depuradora = e.funcao === 'depuradora';
+  const nBot = FURO_PADRAO.botoesPorBotoeira;
+
+  const corpo = (n: 1 | 2): Peca => {
+    const furos: FuroPeca[] = [];
+    // Botoeira: numa só peça (a 1ª), em coluna vertical.
+    if (n === 1) {
+      const x = ilha ? W / 2 - p.tubeBotoeiraDesloc : W / 2;
+      for (let i = 0; i < nBot; i++) furos.push({ x: arred(x), y: arred(p.tubeBotoeiraY + p.furoBotoeira / 2 + i * p.espacoBotoeira), d: p.furoBotoeira });
+    }
+    const recortes: NonNullable<Peca['recortes']> = [];
+    if (depuradora) {
+      const larguraGrade = (p.tubeSlotColunas - 1) * p.tubeSlotPassoX + p.tubeSlotLargura;
+      const xEsq = p.tubeGradeMargemLado, xDir = W - p.tubeGradeMargemLado - larguraGrade;
+      for (let j = 0; j < p.tubeSlotLinhas; j++) {
+        const y = H - p.tubeGradeMargemTopo - p.tubeSlotAltura - j * p.tubeSlotPassoY;
+        for (let i = 0; i < p.tubeSlotColunas; i++) {
+          for (const x0 of [xEsq, xDir]) recortes.push({ x: arred(x0 + i * p.tubeSlotPassoX), y: arred(y), w: p.tubeSlotLargura, h: p.tubeSlotAltura });
+        }
+      }
+      if (xDir < xEsq + larguraGrade) avisos.push('Tube: as duas grades de slots se encontram — diâmetro pequeno demais para a depuração.');
+      if (H < p.tubeGradeMargemTopo + (p.tubeSlotLinhas - 1) * p.tubeSlotPassoY + p.tubeSlotAltura) avisos.push('Tube: a altura é pequena demais para a grade de slots.');
+    }
+    return {
+      id: `TUBE_${n}`, nome: ilha ? `TUBE METADE ${n}` : 'TUBE', bitola: 24, w: W, h: H,
+      contorno: [[0, 0], [W, 0], [W, H], [0, H], [0, 0]], furos,
+      dobras: [[p.tubeAba, 0, p.tubeAba, H], [arred(W - p.tubeAba), 0, arred(W - p.tubeAba), H]],
+      recortes,
+    };
+  };
+  const pecas = ilha ? [corpo(1), corpo(2)] : [corpo(1)];
+  avisos.push('Tube: as peças auxiliares do exemplo (2 de 455 × 100 e 2 de 110 × 335 com furo Ø56) ainda não entram no desenho — falta a explicação delas.');
+  return { pecas, avisos };
 }
 
 // ── PIRAMIDAL (tronco de 4 águas) ───────────────────────────────────────────
@@ -520,6 +701,10 @@ export function dxfDaChapa(chapa: ChapaEncaixada, op: OpcoesDxf = {}): string {
     const c = pp.peca.contorno;
     for (let i = 0; i < c.length - 1; i++) linha('CORTE', P(c[i]), P(c[i + 1]));
     pp.peca.furos.forEach((fu) => circulo('CORTE', P([fu.x, fu.y]), fu.d));
+    (pp.peca.recortes ?? []).forEach((r) => {
+      const q: Ponto[] = [[r.x, r.y], [r.x + r.w, r.y], [r.x + r.w, r.y + r.h], [r.x, r.y + r.h], [r.x, r.y]];
+      for (let i = 0; i < 4; i++) linha('CORTE', P(q[i]), P(q[i + 1]));
+    });
     pp.peca.dobras.forEach(([x1, y1, x2, y2]) => {
       // marcas de 1mm nas duas pontas da dobra
       const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;

@@ -73,6 +73,8 @@ export type CoifaParamsSalvos = {
   tipoFiltroInercial?: 'inclinado' | 'reto';
   /** Línea e Tube: exaustora (padrão) ou depuradora — a Tube depuradora tem os furos de depuração. Só desenho. */
   funcao?: 'exaustora' | 'depuradora';
+  /** Línea: com os furos do logo (nem toda Línea leva). Só desenho. */
+  logo?: boolean;
   /** Dados do cálculo que não aparecem no desenho — guardados para reabrir o item na Calculadora. */
   larguraPadrao?: number;
   larguraPadraoCarenagem?: number;

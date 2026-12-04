@@ -45,7 +45,7 @@ import { getProducts } from '@/app/(dashboard)/products/actions';
 import { getPadroesTabela } from './actions';
 import { calculateCoifa, kitIluminacaoPadrao, tipoControleEfetivo, type CoifaCalculatorInput, type CoifaCalculationResult } from '@/lib/coifa-calculator';
 import { planejarFuros, resumoFuros, POSICOES_COMANDO } from '@/lib/coifa-furos';
-import { desenhoDefinido } from '@/lib/coifa-desenho';
+import { desenhoDefinido, TUBE_DIAMETRO_PADRAO } from '@/lib/coifa-desenho';
 import { useToast } from '@/hooks/use-toast';
 import { formatCurrency } from '@/lib/utils';
 import { Bot, Calculator, ReceiptText, TrendingUp, Sparkles, AlertTriangle, XCircle, Copy, Box as BoxIcon, RotateCcw, FilePlus2, Download } from 'lucide-react';
@@ -92,6 +92,8 @@ const formSchema = z.object({
   tipoFiltroInercial: z.enum(['inclinado', 'reto']),
   // Línea e Tube: exaustora ou depuradora (só desenho).
   funcao: z.enum(['exaustora', 'depuradora']),
+  // Línea: com os 2 furos do logo (só desenho).
+  logoLinea: z.boolean(),
   outros: numField,
   paintingCost: numField,
   // Ajuste manual do kit de iluminação — vazio = usa o padrão da tabela.
@@ -120,7 +122,7 @@ const defaultValues: FormValues = {
   material: '', larguraPadrao: 0, larguraPadraoCarenagem: 0,
   tipoAplicacao: 'Cozinha', tipoInstalacao: 'Parede',
   filtro: 'nenhum', coletor: 'nenhum',
-  frisoFrente: false, frisoLD: false, frisoLE: false, frisoLinhas: 1, frisoDistBase: 200, frisoDistEntre: 200, tipoFiltroInercial: 'inclinado', funcao: 'exaustora',
+  frisoFrente: false, frisoLD: false, frisoLE: false, frisoLinhas: 1, frisoDistBase: 200, frisoDistEntre: 200, tipoFiltroInercial: 'inclinado', funcao: 'exaustora', logoLinea: false,
   outros: 0, paintingCost: 0,
   qtdLampadasManual: undefined, qtdBotoesManual: undefined,
   controle: 'botoes', posicaoLampadas: 'frente', comCarenagem: true, posicaoComando: 'frente-centro',
@@ -182,8 +184,8 @@ export default function CostCalculatorPage() {
   const watchedAplicacao = watch('tipoAplicacao');
   const watchedInstalacao = watch('tipoInstalacao');
   const watchedLampadasManual = watch('qtdLampadasManual');
-  const [watchedColetor, watchedFrisoFrente, watchedFrisoLD, watchedFrisoLE, watchedFrisoLinhas, watchedFrisoDistBase, watchedFrisoDistEntre, watchedTipoFiltro, watchedFuncao] =
-    watch(['coletor', 'frisoFrente', 'frisoLD', 'frisoLE', 'frisoLinhas', 'frisoDistBase', 'frisoDistEntre', 'tipoFiltroInercial', 'funcao']);
+  const [watchedColetor, watchedFrisoFrente, watchedFrisoLD, watchedFrisoLE, watchedFrisoLinhas, watchedFrisoDistBase, watchedFrisoDistEntre, watchedTipoFiltro, watchedFuncao, watchedLogo] =
+    watch(['coletor', 'frisoFrente', 'frisoLD', 'frisoLE', 'frisoLinhas', 'frisoDistBase', 'frisoDistEntre', 'tipoFiltroInercial', 'funcao', 'logoLinea']);
   const watchedBotoesManual = watch('qtdBotoesManual');
   const watchedControle = watch('controle');
   const watchedPosicaoLampadas = watch('posicaoLampadas');
@@ -211,7 +213,9 @@ export default function CostCalculatorPage() {
     const L = Number(watchedWidth) || 0, P = Number(watchedDepth) || 0, A = Number(watchedHeight) || 0;
     if (!(L > 0 && P > 0 && A > 0)) return null;
     return {
-      modelo: watchedModelo === 'Piramidal' ? 'Piramidal' as const : 'Box' as const,
+      modelo: watchedModelo,
+      carenagemWidth: Number(watchedCarenagemWidth) || undefined, carenagemDepth: Number(watchedCarenagemDepth) || undefined,
+      logo: watchedModelo === 'Linea' ? watchedLogo : undefined,
       tetoWidth: Number(watchedTetoWidth) || undefined, tetoDepth: Number(watchedTetoDepth) || undefined,
       alturaPainel: watchedModelo === 'Piramidal' ? Number(watchedAlturaPainel) || 0 : undefined,
       width: L, depth: P, height: A, mount: watchedInstalacao, aplicacao: watchedAplicacao,
@@ -223,7 +227,7 @@ export default function CostCalculatorPage() {
       filtro: watchedFiltro, tipoFiltroInercial: watchedTipoFiltro,
       funcao: modeloTemFuncao(watchedModelo) ? watchedFuncao : undefined,
     };
-  }, [watchedFuncao, watchedFiltro, watchedTipoFiltro, watchedModelo, watchedTetoWidth, watchedTetoDepth, watchedAlturaPainel, watchedFrisoFrente, watchedFrisoLD, watchedFrisoLE, watchedFrisoLinhas, watchedFrisoDistBase, watchedFrisoDistEntre, watchedWidth, watchedDepth, watchedHeight, watchedInstalacao, watchedAplicacao, qtdLampadasEfetiva, watchedPosicaoLampadas, qtdBotoesEfetiva, tipoControle, watchedPosicaoComando]);
+  }, [watchedCarenagemWidth, watchedCarenagemDepth, watchedLogo, watchedFuncao, watchedFiltro, watchedTipoFiltro, watchedModelo, watchedTetoWidth, watchedTetoDepth, watchedAlturaPainel, watchedFrisoFrente, watchedFrisoLD, watchedFrisoLE, watchedFrisoLinhas, watchedFrisoDistBase, watchedFrisoDistEntre, watchedWidth, watchedDepth, watchedHeight, watchedInstalacao, watchedAplicacao, qtdLampadasEfetiva, watchedPosicaoLampadas, qtdBotoesEfetiva, tipoControle, watchedPosicaoComando]);
   const nomeBotao = tipoControle === 'botoeira' ? 'Botoeiras' : 'Botões';
   // Furos que o desenho mostra (base para o futuro DXF de fabricação).
   const furosResumo = useMemo(() => {
@@ -267,15 +271,14 @@ export default function CostCalculatorPage() {
   const mostrarCarenagem = isLinea || (isPiramidal && watchedComCarenagem);
   const showColetor = watchedFiltro === 'inercial_430' || watchedFiltro === 'inercial_304';
 
-  // A Tube não tem Largura/Profundidade — é cilíndrica, com diâmetro sempre
-  // fixo em 500mm (conforme instrução do Levi). Só a Altura é digitada.
+  // A Tube não tem Largura/Profundidade — é cilíndrica: digita-se o Diâmetro (livre; 400 de partida, Levi 04/12)
+  // e a Altura. A profundidade acompanha o diâmetro.
   useEffect(() => {
-    if (isTube) {
-      form.setValue('width', 500);
-      form.setValue('depth', 500);
-    }
+    if (!isTube) return;
+    if (!(Number(watchedWidth) > 0)) form.setValue('width', TUBE_DIAMETRO_PADRAO);
+    form.setValue('depth', Number(form.getValues('width')) || TUBE_DIAMETRO_PADRAO);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isTube]);
+  }, [isTube, watchedWidth]);
 
   function onSubmit(values: FormValues) {
     if (!ref) return;
@@ -310,7 +313,7 @@ export default function CostCalculatorPage() {
       setUltimoInput(input);
       setUltimaPosicaoLampadas(values.posicaoLampadas);
       setUltimaPosicaoComando(values.posicaoComando);
-      setUltimaFrisoDist({ base: Number(values.frisoDistBase) || undefined, entre: Number(values.frisoDistEntre) || undefined, filtro: values.tipoFiltroInercial, funcao: modeloTemFuncao(values.modelo) ? values.funcao : undefined });
+      setUltimaFrisoDist({ base: Number(values.frisoDistBase) || undefined, entre: Number(values.frisoDistEntre) || undefined, filtro: values.tipoFiltroInercial, funcao: modeloTemFuncao(values.modelo) ? values.funcao : undefined, logo: values.modelo === 'Linea' ? values.logoLinea : undefined });
       setUltimaAlturaPainel(values.modelo === 'Piramidal' ? Number(values.alturaPainel) || 0 : undefined);
       if (result.warnings.length > 0) {
         toast({ variant: 'destructive', title: 'Cálculo concluído com avisos', description: result.warnings.join(' ') });
@@ -335,7 +338,7 @@ export default function CostCalculatorPage() {
       return;
     }
     const v = form.getValues();
-    const medidas = v.modelo === 'Tube' ? `D500x${v.height}` : `${v.width}x${v.depth}x${v.height}`;
+    const medidas = v.modelo === 'Tube' ? `D${v.width || TUBE_DIAMETRO_PADRAO}x${v.height}` : `${v.width}x${v.depth}x${v.height}`;
     const a = document.createElement('a');
     a.href = url;
     a.download = `coifa_${v.modelo.toLowerCase()}_${medidas}.png`;
@@ -349,7 +352,7 @@ export default function CostCalculatorPage() {
   const [ultimoInput, setUltimoInput] = useState<CoifaCalculatorInput | null>(null);
   const [ultimaPosicaoLampadas, setUltimaPosicaoLampadas] = useState<'frente' | 'parede'>('frente');
   const [ultimaAlturaPainel, setUltimaAlturaPainel] = useState<number | undefined>(undefined);
-  const [ultimaFrisoDist, setUltimaFrisoDist] = useState<{ base?: number; entre?: number; filtro?: 'inclinado' | 'reto'; funcao?: 'exaustora' | 'depuradora' }>({});
+  const [ultimaFrisoDist, setUltimaFrisoDist] = useState<{ base?: number; entre?: number; filtro?: 'inclinado' | 'reto'; funcao?: 'exaustora' | 'depuradora'; logo?: boolean }>({});
   const [ultimaPosicaoComando, setUltimaPosicaoComando] = useState<NonNullable<CoifaParamsSalvos['posicaoComando']>>('frente-centro');
   const [orcDialog, setOrcDialog] = useState(false);
   const [orcamentosAbertos, setOrcamentosAbertos] = useState<Quote[] | null>(null);
@@ -375,7 +378,7 @@ export default function CostCalculatorPage() {
       controle: results.tipoControle, posicaoLampadas: ultimaPosicaoLampadas,
       posicaoComando: ultimaPosicaoComando,
       alturaPainel: ultimaAlturaPainel,
-      frisoDistBase: ultimaFrisoDist.base, frisoDistEntre: ultimaFrisoDist.entre, tipoFiltroInercial: ultimaFrisoDist.filtro, funcao: ultimaFrisoDist.funcao,
+      frisoDistBase: ultimaFrisoDist.base, frisoDistEntre: ultimaFrisoDist.entre, tipoFiltroInercial: ultimaFrisoDist.filtro, funcao: ultimaFrisoDist.funcao, logo: ultimaFrisoDist.logo,
       larguraPadrao: i.larguraPadrao, larguraPadraoCarenagem: i.larguraPadraoCarenagem,
       comCarenagem: i.comCarenagem, outros: i.outros, paintingCost: i.paintingCost,
     };
@@ -567,10 +570,7 @@ export default function CostCalculatorPage() {
 
                   {isTube ? (
                     <div className="grid grid-cols-2 gap-4">
-                      <FormItem>
-                        <FormLabel>Diâmetro</FormLabel>
-                        <FormControl><Input value="Ø 500mm (fixo)" disabled /></FormControl>
-                      </FormItem>
+                      <FormField control={form.control} name="width" render={({ field }) => ( <FormItem><FormLabel>Diâmetro</FormLabel><FormControl><Input type="number" placeholder="mm" {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem> )} />
                       <FormField control={form.control} name="height" render={({ field }) => ( <FormItem><FormLabel>Altura</FormLabel><FormControl><Input type="number" placeholder="mm" {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem> )} />
                     </div>
                   ) : (
@@ -670,6 +670,14 @@ export default function CostCalculatorPage() {
                           </SelectContent>
                         </Select>
                         <FormDescription className="text-xs">A depuradora tem os furos de depuração no desenho para corte. Não altera o preço.</FormDescription>
+                      </FormItem>
+                    )} />
+                  )}
+                  {watchedModelo === 'Linea' && (
+                    <FormField control={form.control} name="logoLinea" render={({ field }) => (
+                      <FormItem className="flex items-center space-x-2">
+                        <FormControl><Checkbox checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+                        <FormLabel className="text-sm font-normal">Furos do logo (2 furos Ø5,5 na frente e na costa)</FormLabel>
                       </FormItem>
                     )} />
                   )}
@@ -780,7 +788,7 @@ export default function CostCalculatorPage() {
                   {isTube && (
                     <p className="text-xs text-muted-foreground rounded-md border p-2 bg-muted/30">
                       Coifa Tube usa por padrão 2 lâmpadas + 1 botoeira + 1 chicote — não varia por medida ou instalação.
-                      Diâmetro sempre 500mm; mão de obra calculada pela altura. Se marcar friso, o custo usa a fórmula
+                      Diâmetro livre (o preço não depende dele); mão de obra calculada pela altura. Se marcar friso, o custo usa a fórmula
                       própria da Tube (25% do valor da chapa em matéria-prima + 25% em mão de obra por linha), não a extensão em cm.
                     </p>
                   )}

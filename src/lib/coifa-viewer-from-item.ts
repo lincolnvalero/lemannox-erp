@@ -3,6 +3,7 @@
 // cada item, se ele tem imagem ou, se não tem, por quê.
 
 import type { QuoteItem, CoifaParamsSalvos } from './types';
+import { TUBE_DIAMETRO_PADRAO } from './coifa-desenho';
 import type { CoifaViewer3DProps } from '@/components/dashboard/coifa-viewer-3d';
 import {
   loteDefinido, carenagemParaTabela, tetoParaTabela, LINHAS_TABELA, ROTULOS_ANTIGOS,
@@ -73,13 +74,13 @@ export function avaliarDesenhoDoItem(item: ItemAvaliavel, contexto: ContextoDese
         return { situacao: 'sem-imagem', params: null, motivo: 'O material do item foi alterado depois do cálculo — o desenho antigo não bate mais.' };
       }
     }
-    const diametro = salvo.width > 0 ? salvo.width : 500;
+    const diametro = salvo.width > 0 ? salvo.width : TUBE_DIAMETRO_PADRAO;
     return {
       situacao: 'com-imagem',
       origem: salvo.manual ? 'manual' : 'calculadora',
       params: {
         modelo: salvo.modelo,
-        // Tube: width é o diâmetro (a Calculadora sempre grava 500).
+        // Tube: width é o diâmetro (a Calculadora grava o diâmetro digitado).
         width: salvo.modelo === 'Tube' ? diametro : salvo.width,
         depth: salvo.modelo === 'Tube' ? diametro : salvo.depth,
         height: salvo.height,
@@ -153,7 +154,7 @@ function desenhoDaTabela(item: ItemAvaliavel, contexto: ContextoDesenho): CoifaI
   switch (linha.modelo) {
     case 'Tube':
       // Diâmetro fixo; a medida da tabela é a altura.
-      return { ...comum, modelo: 'Tube', width: 500, depth: 500, height: medida };
+      return { ...comum, modelo: 'Tube', width: TUBE_DIAMETRO_PADRAO, depth: TUBE_DIAMETRO_PADRAO, height: medida };
     case 'Piramidal': {
       if (!contexto.padroes) return null;
       const teto = tetoParaTabela(medida);
@@ -268,7 +269,7 @@ function desenhoPelasMedidasEscritas(
   } as const;
 
   if (modelo === 'Tube') {
-    // "diâmetro x altura" — a Calculadora sempre usa Ø500, mas itens antigos podem ter outro.
+    // "diâmetro x altura" — o diâmetro agora é livre na Calculadora (antes era sempre Ø500).
     if (medidas.valores.length !== 2 || !(medidas.valores[0] >= 200 && medidas.valores[0] <= 1500)) {
       return { params: null, motivo: 'Para a Tube, a medida precisa ser "diâmetro x altura" (ex: Ø500x2000).' };
     }
