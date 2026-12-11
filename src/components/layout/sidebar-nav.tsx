@@ -102,8 +102,8 @@ export const RAIL_W = 84;
 // Dashboard dentro de Relatórios, Memória dentro de Calculadora).
 const PRODUCAO_VISIBLE = new Set(['Produção', 'Relatórios', 'Estoque', 'Calculadora']);
 
-/* ── Leamnox Logo Mark ── */
-function LeamnoxLogo({ small }: { small?: boolean }) {
+/* ── Lemannox Logo Mark ── */
+function LemannoxLogo({ small }: { small?: boolean }) {
   return (
     <div className={cn('flex flex-col items-center justify-center gap-0.5 text-sidebar-foreground', small && 'scale-90')}>
       <svg
@@ -112,7 +112,7 @@ function LeamnoxLogo({ small }: { small?: boolean }) {
         viewBox="0 0 40 40"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
-        aria-label="Leamnox"
+        aria-label="Lemannox"
       >
         <rect width="40" height="40" rx="9" fill="currentColor" fillOpacity={0.1} />
         <path
@@ -121,7 +121,7 @@ function LeamnoxLogo({ small }: { small?: boolean }) {
         />
       </svg>
       <span className="text-[7px] font-bold tracking-[0.15em] uppercase opacity-60 leading-none">
-        Leamnox
+        Lemannox
       </span>
     </div>
   );
@@ -135,7 +135,7 @@ function usePageTitle(pathname: string) {
       if (pathname === item.href || pathname.startsWith(item.href + '/')) return item.title;
     }
   }
-  return 'Leamnox ERP';
+  return 'Lemannox ERP';
 }
 
 export function SidebarNav({ footer, role = 'admin' }: { footer?: React.ReactNode; role?: AppRole }) {
@@ -248,7 +248,7 @@ export function SidebarNav({ footer, role = 'admin' }: { footer?: React.ReactNod
         >
           <SheetHeader className="flex h-14 flex-row items-center px-4 border-b border-sidebar-border shrink-0">
             <SheetTitle className="sr-only">Menu de navegação</SheetTitle>
-            <LeamnoxLogo />
+            <LemannoxLogo />
           </SheetHeader>
 
           <nav className="flex-1 overflow-y-auto py-2 [&::-webkit-scrollbar]:hidden" style={{ scrollbarWidth: 'none' }}>
@@ -331,7 +331,7 @@ export function SidebarNav({ footer, role = 'admin' }: { footer?: React.ReactNod
       >
         {/* Logo */}
         <div className="flex h-14 items-center justify-center shrink-0 border-b border-border">
-          <LeamnoxLogo />
+          <LemannoxLogo />
         </div>
 
         {/* Nav items */}

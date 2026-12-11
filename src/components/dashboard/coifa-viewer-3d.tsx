@@ -1,7 +1,7 @@
 'use client';
 
 // Visualizador 3D paramétrico de coifas — baseado no protótipo
-// "LEMANOX COIFAS - Gerador Paramétrico 3D", adaptado pra:
+// "LEMANNOX COIFAS - Gerador Paramétrico 3D", adaptado pra:
 //  - ler os mesmos campos que a Calculadora já usa (não duplica formulário);
 //  - desenhar a forma real de cada um dos 4 modelos (o protótipo original só
 //    desenhava uma forma genérica, equivalente à Piramidal);
