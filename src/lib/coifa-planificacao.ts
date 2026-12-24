@@ -383,8 +383,10 @@ function planificarLinea(e: EntradaPlanificacao, p: ParametrosDesenho): Resultad
   // Peças laterais do teto (lados do recorte da carenagem): 274 + 20 × 298 + 20 + 20.
   const lw = arred((L - cw) / 2 - a), lh = arred(cd - 2 * a), ab = p.lineaTetoLateralAba;
   const hTeto = arred(ab + lh + ab);
-  const tetoLateral = (n: 1 | 2): Peca => ({
-    id: `TETO_LAT_${n}`, nome: `TETO LATERAL ${n}`, bitola: 22, w: arred(lw + ab), h: hTeto,
+  // A chapa é cortada com o PVC (escovado) para cima: o par precisa ser espelhado (Levi, 24/12) — a esquerda tem a
+  // aba do lado do recorte da carenagem à direita; a direita, à esquerda. Antes as duas saíam iguais.
+  const tetoLateralBase = (): Peca => ({
+    id: 'TETO_LAT_ESQ', nome: 'TETO LATERAL ESQ', bitola: 22, w: arred(lw + ab), h: hTeto,
     contorno: [[0, 0], [lw, 0], [lw, ab], [lw + ab, ab], [lw + ab, hTeto - ab], [lw, hTeto - ab], [lw, hTeto], [0, hTeto], [0, 0]],
     furos: [{ x: arred(lw + ab / 2), y: arred(hTeto / 2), d: p.lineaFuroCarenagem }],
     dobras: [[0, ab, lw, ab], [0, arred(hTeto - ab), lw, arred(hTeto - ab)], [lw, ab, lw, arred(hTeto - ab)]],
@@ -417,7 +419,7 @@ function planificarLinea(e: EntradaPlanificacao, p: ParametrosDesenho): Resultad
 
   return {
     pecas: [
-      frente, costa, tetoLateral(1), tetoLateral(2), bandeja, espelharPeca({ ...bandeja, id: 'BANDEJA_2', nome: 'BANDEJA 2' }, '', ''),
+      frente, costa, tetoLateralBase(), espelharPeca({ ...tetoLateralBase(), id: 'TETO_LAT_DIR', nome: 'TETO LATERAL DIR' }, '', ''), bandeja, espelharPeca({ ...bandeja, id: 'BANDEJA_2', nome: 'BANDEJA 2' }, '', ''),
       lateralBase, espelharPeca({ ...lateralBase, id: 'LATERAL_COIFA_ESQ', nome: 'LATERAL DA COIFA ESQ' }, '', ''),
     ],
     avisos: [...avisos, 'Línea: a carenagem e o comando eletrônico (recorte de 116 × 19) não entram no desenho.'],
